@@ -73,8 +73,14 @@ dependencies:
   one_dollar_unistroke_recognizer: ^1.3.5
   permission_handler: ^13.0.2
   device_info_plus: ^13.3.0
+  verovio_flutter: ^0.3.3
+  pdf: ^3.14.0
+  xml: ^7.0.1
+  vector_math: ^2.2.0
 
 dependency_overrides:
+  # verovio_flutter still asks for xml 6, pdf and others need 7
+  xml: ^7.0.1
   path_provider_linux:
     path: ./dependency_overrides/path_provider_linux
   flutter_secure_storage_linux:
@@ -84,6 +90,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_driver:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   drift_dev: ^2.32.0
@@ -130,6 +138,11 @@ flutter:
     - assets/icon/sheetopia-circle.png
     - assets/upgrade_messages.json
     - assets/fonts/Roboto_LICENSE.txt
+    - assets/fonts/Leipzig.ttf
+    - assets/fonts/Leipzig_LICENSE.txt
+    # also loaded as data for PDFs made from MusicXML
+    - assets/fonts/Roboto-Regular.ttf
+    - assets/fonts/NotoSansSymbols-Regular.ttf
     - assets/fonts/NotoSansSymbols_LICENSE.txt
   fonts:
     - family: Roboto

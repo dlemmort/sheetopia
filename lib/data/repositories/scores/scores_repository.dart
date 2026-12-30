@@ -31,6 +31,8 @@ import 'package:sheetopia/data/services/database/database.dart';
 import 'package:sheetopia/data/services/database/instr_expression.dart';
 import 'package:sheetopia/data/services/database/scores_table.dart';
 import 'package:sheetopia/data/services/database/tags_table.dart';
+import 'package:sheetopia/data/services/musicxml/musicxml_converter.dart';
+import 'package:sheetopia/data/services/musicxml/musicxml_file.dart';
 import 'package:sheetopia/data/services/pdf_validation_service.dart';
 import 'package:sheetopia/data/services/score_processing/page_margins.dart';
 import 'package:sheetopia/data/services/thumbnail_service.dart';
@@ -70,6 +72,18 @@ class InvalidPdfException extends ScoreFileException {
   String toString() => "Invalid or damaged PDF: $fileName";
 }
 
+class InvalidMusicXmlException extends ScoreFileException {
+  final String fileName;
+
+  const InvalidMusicXmlException({required this.fileName});
+
+  @override
+  String get userMessage => "Invalid or damaged MusicXML!";
+
+  @override
+  String toString() => "Invalid or damaged MusicXML: $fileName";
+}
+
 class PasswordProtectedPdfException extends ScoreFileException {
   final String fileName;
 
@@ -86,14 +100,17 @@ class ScoresRepository {
   final Database _db;
   final ThumbnailService _thumbnailService;
   final PdfValidationService _pdfValidationService;
+  final MusicXmlConverter _musicXmlConverter;
 
-  static const List<XTypeGroup> scoreFileTypeGroup = [
-    XTypeGroup(
+  List<XTypeGroup> get scoreFileTypeGroup => [
+    const XTypeGroup(
       label: "PDF",
       extensions: <String>["pdf"],
       mimeTypes: ["application/pdf"],
       uniformTypeIdentifiers: ["com.adobe.pdf"],
     ),
+    if (_musicXmlConverter.isSupported)
+      const XTypeGroup(label: "MusicXML", extensions: musicXmlExtensions),
   ];
 
   final BehaviorSubject<({Set<String> changed, bool remoteTriggered})>
@@ -136,6 +153,7 @@ class ScoresRepository {
     required this._db,
     required this._thumbnailService,
     required this._pdfValidationService,
+    this._musicXmlConverter = const MusicXmlConverter(),
   });
 
   Future<Score?> getScore(String id) async {
@@ -1437,18 +1455,25 @@ class ScoresRepository {
     final List<Directory> createdDirs = [];
     try {
       for (final f in files) {
-        final fileType = await _getFileType(f);
+        final musicXml = await _convertMusicXml(f);
+        final fileType = musicXml != null
+            ? FileType.pdf
+            : await _getFileType(f);
         if (fileType == null) {
           throw InvalidFileTypeException(filePath: f.path);
         }
 
         final id = _db.newId();
-        final title = path.basenameWithoutExtension(f.name);
+        final title = musicXml?.title ?? path.basenameWithoutExtension(f.name);
 
         createdDirs.add(await createScoreDir(id));
         final file = await scoreFile(id, fileType);
 
-        await f.saveTo(file.path);
+        if (musicXml != null) {
+          await file.writeAsBytes(musicXml.pdf);
+        } else {
+          await f.saveTo(file.path);
+        }
         await _validateFile(file, fileType, name: f.name);
 
         final now = DateTime.now().toUtc();
@@ -1456,8 +1481,8 @@ class ScoresRepository {
           Score(
             id: id,
             title: title,
-            composer: null,
-            arranger: null,
+            composer: musicXml?.composer,
+            arranger: musicXml?.arranger,
             partOf: null,
             musicalKey: null,
             source: null,
@@ -1485,7 +1510,9 @@ class ScoresRepository {
           (s) => o(
             id: s.id,
             title: s.title,
-            searchText: generateSearchText([s.title]),
+            composer: Value(s.composer),
+            arranger: Value(s.arranger),
+            searchText: generateSearchText([s.title, s.composer, s.arranger]),
             metadataUpdatedAt: Value(s.metadataUpdatedAt.toUtc()),
             fileUpdatedAt: Value(s.fileUpdatedAt.toUtc()),
             fileDownloaded: true,
@@ -1524,7 +1551,8 @@ class ScoresRepository {
   Future<void> updateScoreFile(String scoreId, XFile file) async {
     final score = (await getScore(scoreId))!;
 
-    final fileType = await _getFileType(file);
+    final musicXml = await _convertMusicXml(file);
+    final fileType = musicXml != null ? FileType.pdf : await _getFileType(file);
     if (fileType == null) {
       throw InvalidFileTypeException(filePath: file.path);
     }
@@ -1533,7 +1561,11 @@ class ScoresRepository {
     final newFile = File("${target.path}.new");
     try {
       await createScoreDir(scoreId);
-      await file.saveTo(newFile.path);
+      if (musicXml != null) {
+        await newFile.writeAsBytes(musicXml.pdf);
+      } else {
+        await file.saveTo(newFile.path);
+      }
       await _validateFile(newFile, fileType, name: file.name);
     } catch (_) {
       try {
@@ -1954,6 +1986,19 @@ class ScoresRepository {
         throw InvalidPdfException(fileName: name);
       case PdfValidity.passwordProtected:
         throw PasswordProtectedPdfException(fileName: name);
+    }
+  }
+
+  /// Returns null if [file] is not MusicXML or can't be converted here.
+  Future<ConvertedMusicXml?> _convertMusicXml(XFile file) async {
+    if (!_musicXmlConverter.isSupported || !hasMusicXmlExtension(file.name)) {
+      return null;
+    }
+    try {
+      return await _musicXmlConverter.convert(await file.readAsBytes());
+    } on FormatException catch (e, st) {
+      Log.warn("Rejected MusicXML ${file.name}", e: e, st: st);
+      throw InvalidMusicXmlException(fileName: file.name);
     }
   }
 

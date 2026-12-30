@@ -70,7 +70,7 @@ class EditScoreViewModel extends ChangeNotifier {
   }
 
   Future<void> changeFile({Future<void> Function()? beforeReplace}) async {
-    final file = await selectScoreFile();
+    final file = await selectScoreFile(_repo);
     if (file == null) return;
     await beforeReplace?.call();
     await _repo.updateScoreFile(score!.id, file);

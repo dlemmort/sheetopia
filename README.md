@@ -14,6 +14,7 @@ Available on: [Windows](#windows), [macOS](#macos), [Linux](#linux), [Android](#
 ## Features
 
 - [x] Import PDF files of your sheet music (scanned or digital)
+- [x] Import MusicXML files, which are converted to PDF (Android and iOS/iPadOS)
     - [x] Scan using device camera
     - [x] Share PDF files from other apps to Sheetopia
     - [x] Drag and drop PDF files into the library

@@ -67,6 +67,12 @@ Future<void> main() async {
     );
     yield LicenseEntryWithLineBreaks(["Noto Sans Symbols"], license);
   });
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString(
+      "assets/fonts/Leipzig_LICENSE.txt",
+    );
+    yield LicenseEntryWithLineBreaks(["Leipzig"], license);
+  });
 
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     await windowManager.ensureInitialized();

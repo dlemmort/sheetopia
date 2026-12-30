@@ -211,7 +211,7 @@ class EditExerciseViewModel extends ChangeNotifier
     _scoresLoading = true;
     notifyListeners();
     try {
-      final files = await selectScoreFiles();
+      final files = await selectScoreFiles(_scoresRepo);
       if (files.isEmpty) return;
 
       await _importFiles(files);
@@ -315,7 +315,7 @@ class EditExerciseViewModel extends ChangeNotifier
   }
 
   Future<void> changeScoreFile(String scoreId) async {
-    final file = await selectScoreFile();
+    final file = await selectScoreFile(_scoresRepo);
     if (file == null) return;
     await _scoresRepo.updateScoreFile(scoreId, file);
     await _reloadScore(scoreId);

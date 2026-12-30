@@ -1,0 +1,49 @@
+name: iPad build
+
+# Builds an unsigned IPA. Sign it with your own Apple account while installing,
+# for example with Sideloadly.
+on:
+  workflow_dispatch:
+  push:
+    branches: [musicxml-import]
+    paths-ignore: ["**.md"]
+
+concurrency:
+  group: ipad-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.4"
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/flutter-setup
+
+      - name: Build
+        run: flutter build ios --release --no-codesign --dart-define=VERSION_CHECK=false
+
+      - name: Package
+        run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry Sheetopia-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Sheetopia-iPad
+          path: Sheetopia-unsigned.ipa
+          retention-days: 14
+
+      - name: Test the engraver on a simulator
+        run: |
+          DEVICE=$(xcrun simctl list devices available | grep iPad | head -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE"
+          flutter test integration_test/musicxml_test.dart -d "$DEVICE"

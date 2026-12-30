@@ -13,10 +13,10 @@ import 'package:file_selector/file_selector.dart';
 
 import 'data/repositories/scores/scores_repository.dart';
 
-Future<XFile?> selectScoreFile() async {
+Future<XFile?> selectScoreFile(ScoresRepository repo) async {
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     final XFile? file = await openFile(
-      acceptedTypeGroups: ScoresRepository.scoreFileTypeGroup,
+      acceptedTypeGroups: repo.scoreFileTypeGroup,
       confirmButtonText: "Import",
     );
     if (file == null) return null;
@@ -24,7 +24,7 @@ Future<XFile?> selectScoreFile() async {
   }
   PlatformFile? file = await FilePicker.pickFile(
     type: FileType.custom,
-    allowedExtensions: ScoresRepository.scoreFileTypeGroup
+    allowedExtensions: repo.scoreFileTypeGroup
         .map((e) => e.extensions)
         .expand<String>((e) => e ?? [])
         .toList(),
@@ -32,17 +32,17 @@ Future<XFile?> selectScoreFile() async {
   return file?.xFile;
 }
 
-Future<List<XFile>> selectScoreFiles() async {
+Future<List<XFile>> selectScoreFiles(ScoresRepository repo) async {
   if (Platform.isWindows || Platform.isMacOS || Platform.isLinux) {
     final List<XFile> files = await openFiles(
-      acceptedTypeGroups: ScoresRepository.scoreFileTypeGroup,
+      acceptedTypeGroups: repo.scoreFileTypeGroup,
       confirmButtonText: "Import",
     );
     return files;
   }
   List<PlatformFile> result = await FilePicker.pickFiles(
     type: FileType.custom,
-    allowedExtensions: ScoresRepository.scoreFileTypeGroup
+    allowedExtensions: repo.scoreFileTypeGroup
         .map((e) => e.extensions)
         .expand<String>((e) => e ?? [])
         .toList(),

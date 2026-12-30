@@ -115,7 +115,7 @@ class HomeViewModel extends ChangeNotifier {
     _importing = true;
     notifyListeners();
     try {
-      final files = await selectScoreFiles();
+      final files = await selectScoreFiles(_scoresRepo);
       if (files.isEmpty) return null;
 
       final scores = await _scoresRepo.importAll(
