@@ -20,8 +20,9 @@ env:
 
 jobs:
   ipa:
-    runs-on: macos-26
-    timeout-minutes: 45
+    # The arm64 runners are often out of capacity, the Intel ones less so.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/flutter-setup
@@ -40,6 +41,13 @@ jobs:
           name: Sheetopia-iPad
           path: Sheetopia-unsigned.ipa
           retention-days: 14
+
+  simulator:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/flutter-setup
 
       - name: Test the engraver on a simulator
         run: |
