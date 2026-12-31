@@ -107,6 +107,39 @@ void main() {
       expect(MusicXmlFile.parse(bytes).title, "é♭");
     });
 
+    test("splits multi-measure rests that start with a marking", () {
+      String measure(int n, String content) =>
+          '<measure number="$n">$content<note><rest measure="yes"/>'
+          '<duration>4</duration></note></measure>';
+      String rest(int n) =>
+          '<attributes><measure-style><multiple-rest>$n</multiple-rest>'
+          '</measure-style></attributes>';
+      const mark =
+          '<direction><direction-type><words>slow</words></direction-type>'
+          '</direction>';
+      String score(String part) =>
+          '<score-partwise><part id="P1">$part</part></score-partwise>';
+
+      final marked = score(
+        measure(1, rest(3) + mark) + measure(2, "") + measure(3, ""),
+      );
+      final file = MusicXmlFile.parse(utf8.encode(marked));
+      expect(file.xml, marked);
+      expect(
+        file.engravingXml.replaceAll("<attributes/>", ""),
+        score(measure(1, mark) + measure(2, rest(2)) + measure(3, "")),
+      );
+
+      final short = score(measure(1, rest(2) + mark) + measure(2, ""));
+      expect(
+        MusicXmlFile.parse(utf8.encode(short)).engravingXml,
+        isNot(contains("multiple-rest")),
+      );
+
+      final plain = score(measure(1, rest(2)) + measure(2, ""));
+      expect(MusicXmlFile.parse(utf8.encode(plain)).engravingXml, plain);
+    });
+
     test("rejects everything else", () {
       for (final bytes in [
         utf8.encode("<html/>"),

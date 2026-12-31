@@ -23,12 +23,16 @@ bool hasMusicXmlExtension(String fileName) {
 /// A MusicXML score with the metadata that can be read from its header.
 class MusicXmlFile {
   final String xml;
+
+  /// [xml] adjusted so that the engraver doesn't drop anything.
+  final String engravingXml;
   final String? title;
   final String? composer;
   final String? arranger;
 
   const MusicXmlFile._({
     required this.xml,
+    required this.engravingXml,
     required this.title,
     required this.composer,
     required this.arranger,
@@ -60,12 +64,53 @@ class MusicXmlFile {
 
     return MusicXmlFile._(
       xml: xml,
+      engravingXml: _splitMarkedRests(root) ? root.toXmlString() : xml,
       title:
           text(root.getElement("work")?.getElement("work-title")) ??
           text(root.getElement("movement-title")),
       composer: creator("composer"),
       arranger: creator("arranger"),
     );
+  }
+
+  /// Verovio drops tempo, text and rehearsal marks at the start of a
+  /// multi-measure rest. Draws the marked measure on its own and lets the rest
+  /// begin one measure later.
+  ///
+  /// Returns whether anything in [root] changed.
+  static bool _splitMarkedRests(XmlElement root) {
+    if (root.name.local != "score-partwise") return false;
+    final parts = [
+      for (final part in root.findElements("part"))
+        part.findElements("measure").toList(),
+    ];
+    final marked = <int>{
+      for (final measures in parts)
+        for (final (i, measure) in measures.indexed)
+          if (measure.getElement("direction") != null) i,
+    };
+
+    var changed = false;
+    for (final measures in parts) {
+      // backwards, so that a moved rest isn't looked at again
+      for (var i = measures.length - 1; i >= 0; i--) {
+        if (!marked.contains(i)) continue;
+        for (final rest
+            in measures[i].findAllElements("multiple-rest").toList()) {
+          final style = rest.parentElement!;
+          final left = (int.tryParse(rest.innerText.trim()) ?? 0) - 1;
+          style.remove();
+          changed = true;
+          if (left < 2 || i + 1 >= measures.length) continue;
+          rest.innerText = "$left";
+          measures[i + 1].children.insert(
+            0,
+            XmlElement(const XmlName.parts("attributes"), [], [style]),
+          );
+        }
+      }
+    }
+    return changed;
   }
 
   static Uint8List _unzip(Uint8List bytes) {

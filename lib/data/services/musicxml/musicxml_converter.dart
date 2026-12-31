@@ -43,7 +43,7 @@ class MusicXmlConverter {
   /// Throws a [FormatException] if [bytes] are not a MusicXML score.
   Future<ConvertedMusicXml> convert(Uint8List bytes) async {
     final file = await Isolate.run(() => MusicXmlFile.parse(bytes));
-    final pages = await engrave(file.xml, _options);
+    final pages = await engrave(file.engravingXml, _options);
     if (pages.isEmpty) throw const FormatException("The score has no pages");
 
     final fonts = VerovioPdfFonts(
